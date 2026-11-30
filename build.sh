@@ -21,14 +21,17 @@ OUT=$WORK/out/rpms
 CACHEDIR=$WORK/cache
 SIF=$WORK/rocky8-git.sif
 DEF=$HERE/container/rocky8.def
-AP=${APPTAINER:-apptainer}
+# путь обязан быть абсолютным: sudo ищет команды в secure_path и внешний
+# apptainer (например из easybuild) в нём не найдёт
+AP=$(command -v "${APPTAINER:-apptainer}" 2>/dev/null || true)
 
 hdr() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- предусловия
 [ -f "$DEF" ] || die "нет $DEF — запускайте из каталога репозитория"
-command -v "$AP" >/dev/null || die "apptainer не найден (укажите APPTAINER=/путь/к/apptainer)"
+command -v "$AP" >/dev/null 2>&1 || [ -x "$AP" ] || die "apptainer не найден (укажите APPTAINER=/путь/к/apptainer)"
+echo "apptainer: $AP"
 "$AP" --version
 
 SUDO=
