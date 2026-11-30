@@ -1,14 +1,15 @@
 #!/bin/bash
 # ============================================================================
-#  Поднять версию git: ./update-version.sh 2.57.0
+#  Bump the git version: ./update-version.sh 2.57.0
 #
-#  1) скачивает tar.xz и .tar.sign в рабочую папку ($GIT_RPMS_WORKDIR/spec,
-#     по умолчанию ~/.bld/spec) и сверяет sha256 по официальным sha256sums.asc;
-#  2) правит Version: в SPECS/git.spec и значения в VERSIONS;
-#  3) перегенерирует SPECS/changes-from-rocky-8.10.diff.
+#  1) downloads tar.xz and .tar.sign into the work dir ($GIT_RPMS_WORKDIR/spec,
+#     ~/.bld/spec by default) and checks sha256 against the official
+#     sha256sums.asc;
+#  2) updates Version: in SPECS/git.spec and the values in VERSIONS;
+#  3) regenerates SPECS/changes-from-rocky-8.10.diff.
 #
-#  Дальше обычная проверка: git diff, ./build.sh
-#  Релизы вида 2.57.0.rc1 требуют additionally %{?rcrev} в спеке — не здесь.
+#  The usual check afterwards: git diff, ./build.sh
+#  Releases like 2.57.0.rc1 additionally need %{?rcrev} in the spec — not here.
 # ============================================================================
 set -euo pipefail
 
@@ -17,10 +18,10 @@ cd "$HERE"
 . ./VERSIONS
 
 V=${1:-}
-[ -n "$V" ] || { echo "использование: ./update-version.sh 2.57.0" >&2; exit 1; }
+[ -n "$V" ] || { echo "usage: ./update-version.sh 2.57.0" >&2; exit 1; }
 case "$V" in
     [0-9]*.[0-9]*.[0-9]*) ;;
-    *) echo "ожидаю версию вида X.Y.Z, получил: $V" >&2; exit 1 ;;
+    *) echo "expected a version like X.Y.Z, got: $V" >&2; exit 1 ;;
 esac
 
 BASE=${UPSTREAM:-https://cdn.kernel.org/pub/software/scm/git}
@@ -33,7 +34,7 @@ mkdir -p "$SPEC"
 curl -fL --retry 3 -o "$SPEC/$T" "$BASE/$T"
 curl -fL --retry 3 -o "$SPEC/$S" "$BASE/$S"
 SHA=$(curl -fsSL "$BASE/sha256sums.asc" | awk -v f="$T" '$2 == f {print $1}')
-[ -n "$SHA" ] || { echo "нет $T в sha256sums.asc — такой версии нет?" >&2; exit 1; }
+[ -n "$SHA" ] || { echo "$T is not in sha256sums.asc — no such version?" >&2; exit 1; }
 echo "$SHA  $SPEC/$T" | sha256sum -c -
 
 echo "==> Version: $GIT_VERSION -> $V"
@@ -47,5 +48,5 @@ diff -u --label a/SPECS/upstream/rocky-8.10-git-2.43.7.spec \
     > SPECS/changes-from-rocky-8.10.diff
 
 echo
-echo "проверьте:  git diff VERSIONS SPECS/git.spec"
-echo "собрать:   ./build.sh"
+echo "check:     git diff VERSIONS SPECS/git.spec"
+echo "build it:  ./build.sh"

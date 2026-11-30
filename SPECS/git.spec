@@ -75,8 +75,9 @@
 %endif
 
 # Allow instaweb subpackage to be toggled via --with/--without.
-# По умолчанию выключен: git-instaweb тянет httpd, а им почти не пользуются.
-# Включается сборкой с --with instaweb (см. WITH_INSTAWEB в ./build.sh).
+# Disabled by default: git-instaweb is the only subpackage pulling in httpd,
+# and hardly anyone uses it. Enable it with --with instaweb
+# (see WITH_INSTAWEB in ./build.sh).
 %bcond_with                 instaweb
 
 # Hardening flags for EL-7
@@ -176,9 +177,9 @@ BuildRequires:  expat-devel
 BuildRequires:  findutils
 BuildRequires:  gawk
 BuildRequires:  gcc
-# git 2.56.x содержит часть кода на Rust (Cargo.toml: rust-version = 1.49,
-# внешних крейтов нет) — в RHEL8 есть rust/cargo 1.97 из AppStream.
-# Если Rust не нужен, передайте rpmbuild NO_RUST=YesPlease (см. %build).
+# git 2.56.x contains some Rust code (Cargo.toml: rust-version = 1.49, no
+# external crates) — RHEL8 has rust/cargo 1.97 in AppStream.
+# To build without Rust, pass NO_RUST=YesPlease to rpmbuild (see %build).
 BuildRequires:  rust
 BuildRequires:  cargo
 BuildRequires:  gettext
@@ -647,7 +648,7 @@ sed -i 's@"++GITWEB_HOME_LINK_STR++"@$ENV{"SERVER_NAME"} ? "git://" . $ENV{"SERV
 
 # Move contrib/{contacts,subtree} docs to Documentation so they build with the
 # proper asciidoc/docbook/xmlto options
-# (в git 2.56 они уже .adoc, а не .txt)
+# (in git 2.56 these are already .adoc, not .txt)
 mv contrib/{contacts,subtree}/git-*.adoc Documentation/
 
 %build
@@ -681,7 +682,7 @@ rm -rf contrib/fast-import/import-zips.py
 # endif with python2
 
 # Use python3 to avoid an unnecessary python2 dependency, if possible.
-# (contrib/hg-to-git удалён из git 2.56 — обработка не нужна)
+# (contrib/hg-to-git was removed in git 2.56 — no handling needed)
 
 %install
 %make_install %{?with_docs:install-doc}
@@ -689,7 +690,7 @@ rm -rf contrib/fast-import/import-zips.py
 %make_install -C contrib/contacts
 
 %global elispdir %{_emacs_sitelispdir}/git
-# contrib/emacs в git 2.56 удалён (заглушки для emacs переехали на git-scm.com)
+# contrib/emacs was removed in git 2.56 (the emacs stubs moved to git-scm.com)
 
 %if %{with libsecret}
 install -pm 755 contrib/credential/libsecret/git-credential-libsecret \
@@ -738,9 +739,9 @@ rm -f %{buildroot}%{gitexecdir}/mergetools/p4merge
 # endif without p4
 
 %if %{without instaweb}
-# Подпакет git-instaweb не собран: убираем сам скрипт, его man-страницу и
-#Documentation/*instaweb* — и в buildroot, и в дереве исходников (иначе
-# .adoc/.html попали бы в документацию git-core-doc как лишние файлы).
+# The git-instaweb subpackage is not built: drop the script itself, its man
+#page and Documentation/*instaweb* — both from buildroot and from the source
+#tree (otherwise the .adoc/.html would end up as stray files in git-core-doc).
 find %{buildroot} Documentation -type f -name 'git-instaweb*' -exec rm -f {} ';'
 %endif
 # endif without instaweb
@@ -788,7 +789,7 @@ mkdir -p %{buildroot}%{_datadir}/git-core/contrib/completion
 install -pm 644 contrib/completion/git-completion.tcsh \
     %{buildroot}%{_datadir}/git-core/contrib/completion/
 
-# contrib/hooks в git 2.56 удалён из дерева исходников — не переносим
+# contrib/hooks is gone from the git 2.56 source tree — nothing to copy over
 
 # Install git-prompt.sh
 mkdir -p %{buildroot}%{_datadir}/git-core/contrib/completion

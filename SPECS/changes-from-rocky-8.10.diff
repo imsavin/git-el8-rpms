@@ -1,18 +1,19 @@
 --- a/SPECS/upstream/rocky-8.10-git-2.43.7.spec
 +++ b/SPECS/git.spec
-@@ -74,6 +74,11 @@
+@@ -74,6 +74,12 @@
  %bcond_without              p4
  %endif
  
 +# Allow instaweb subpackage to be toggled via --with/--without.
-+# По умолчанию выключен: git-instaweb тянет httpd, а им почти не пользуются.
-+# Включается сборкой с --with instaweb (см. WITH_INSTAWEB в ./build.sh).
++# Disabled by default: git-instaweb is the only subpackage pulling in httpd,
++# and hardly anyone uses it. Enable it with --with instaweb
++# (see WITH_INSTAWEB in ./build.sh).
 +%bcond_with                 instaweb
 +
  # Hardening flags for EL-7
  %if 0%{?rhel} == 7
  %global _hardened_build     1
-@@ -92,7 +97,7 @@
+@@ -92,7 +98,7 @@
  #global rcrev   .rc0
  
  Name:           git
@@ -21,7 +22,7 @@
  Release:        1%{?rcrev}%{?dist}
  Summary:        Fast Version Control System
  License:        GPLv2
-@@ -123,37 +128,28 @@
+@@ -123,37 +129,28 @@
  Source99:       print-failed-test-output
  
  # https://bugzilla.redhat.com/490602
@@ -59,19 +60,19 @@
  
  %if %{with docs}
  # pod2man is needed to build Git.3pm
-@@ -180,6 +176,11 @@
+@@ -180,6 +177,11 @@
  BuildRequires:  findutils
  BuildRequires:  gawk
  BuildRequires:  gcc
-+# git 2.56.x содержит часть кода на Rust (Cargo.toml: rust-version = 1.49,
-+# внешних крейтов нет) — в RHEL8 есть rust/cargo 1.97 из AppStream.
-+# Если Rust не нужен, передайте rpmbuild NO_RUST=YesPlease (см. %build).
++# git 2.56.x contains some Rust code (Cargo.toml: rust-version = 1.49, no
++# external crates) — RHEL8 has rust/cargo 1.97 in AppStream.
++# To build without Rust, pass NO_RUST=YesPlease to rpmbuild (see %build).
 +BuildRequires:  rust
 +BuildRequires:  cargo
  BuildRequires:  gettext
  BuildRequires:  gnupg2
  BuildRequires:  libcurl-devel
-@@ -345,7 +346,10 @@
+@@ -345,7 +347,10 @@
  # endif with p4
  Requires:       git-subtree = %{version}-%{release}
  Requires:       git-svn = %{version}-%{release}
@@ -82,7 +83,7 @@
  Requires:       gitk = %{version}-%{release}
  Requires:       perl-Git = %{version}-%{release}
  %if ! %{defined perl_bootstrap}
-@@ -484,6 +488,7 @@
+@@ -484,6 +489,7 @@
  %description gui
  %{summary}.
  
@@ -90,7 +91,7 @@
  %package instaweb
  Summary:        Repository browser in gitweb
  BuildArch:      noarch
-@@ -494,6 +499,8 @@
+@@ -494,6 +500,8 @@
  %description instaweb
  A simple script to set up gitweb and a web server for browsing the local
  repository.
@@ -99,17 +100,17 @@
  
  %if %{with p4}
  %package p4
-@@ -640,7 +647,8 @@
+@@ -640,7 +648,8 @@
  
  # Move contrib/{contacts,subtree} docs to Documentation so they build with the
  # proper asciidoc/docbook/xmlto options
 -mv contrib/{contacts,subtree}/git-*.txt Documentation/
-+# (в git 2.56 они уже .adoc, а не .txt)
++# (in git 2.56 these are already .adoc, not .txt)
 +mv contrib/{contacts,subtree}/git-*.adoc Documentation/
  
  %build
  # Improve build reproducibility
-@@ -673,11 +681,7 @@
+@@ -673,11 +682,7 @@
  # endif with python2
  
  # Use python3 to avoid an unnecessary python2 dependency, if possible.
@@ -118,11 +119,11 @@
 -    contrib/hg-to-git/hg-to-git.py
 -%endif
 -# endif with python3
-+# (contrib/hg-to-git удалён из git 2.56 — обработка не нужна)
++# (contrib/hg-to-git was removed in git 2.56 — no handling needed)
  
  %install
  %make_install %{?with_docs:install-doc}
-@@ -685,14 +689,7 @@
+@@ -685,14 +690,7 @@
  %make_install -C contrib/contacts
  
  %global elispdir %{_emacs_sitelispdir}/git
@@ -134,18 +135,18 @@
 -    rm -f $el # clean up to avoid cruft in git-core-doc
 -done
 -popd >/dev/null
-+# contrib/emacs в git 2.56 удалён (заглушки для emacs переехали на git-scm.com)
++# contrib/emacs was removed in git 2.56 (the emacs stubs moved to git-scm.com)
  
  %if %{with libsecret}
  install -pm 755 contrib/credential/libsecret/git-credential-libsecret \
-@@ -740,6 +737,14 @@
+@@ -740,6 +738,14 @@
  %endif
  # endif without p4
  
 +%if %{without instaweb}
-+# Подпакет git-instaweb не собран: убираем сам скрипт, его man-страницу и
-+#Documentation/*instaweb* — и в buildroot, и в дереве исходников (иначе
-+# .adoc/.html попали бы в документацию git-core-doc как лишние файлы).
++# The git-instaweb subpackage is not built: drop the script itself, its man
++#page and Documentation/*instaweb* — both from buildroot and from the source
++#tree (otherwise the .adoc/.html would end up as stray files in git-core-doc).
 +find %{buildroot} Documentation -type f -name 'git-instaweb*' -exec rm -f {} ';'
 +%endif
 +# endif without instaweb
@@ -153,7 +154,7 @@
  # Remove unneeded git-remote-testsvn so git-svn can be noarch
  rm -f %{buildroot}%{gitexecdir}/git-remote-testsvn
  
-@@ -783,12 +788,7 @@
+@@ -783,12 +789,7 @@
  install -pm 644 contrib/completion/git-completion.tcsh \
      %{buildroot}%{_datadir}/git-core/contrib/completion/
  
@@ -163,11 +164,11 @@
 -pushd contrib > /dev/null
 -ln -s ../../../git-core/contrib/hooks
 -popd > /dev/null
-+# contrib/hooks в git 2.56 удалён из дерева исходников — не переносим
++# contrib/hooks is gone from the git 2.56 source tree — nothing to copy over
  
  # Install git-prompt.sh
  mkdir -p %{buildroot}%{_datadir}/git-core/contrib/completion
-@@ -832,7 +832,7 @@
+@@ -832,7 +833,7 @@
  # contrib
  not_core_doc_re="(git-(cvs|gui|citool|daemon|instaweb|subtree))|p4|svn|email|gitk|gitweb"
  mkdir -p %{buildroot}%{_pkgdocdir}/
@@ -176,7 +177,7 @@
  # Remove contrib/ files/dirs which have nothing useful for documentation
  rm -rf %{buildroot}%{_pkgdocdir}/contrib/{contacts,credential,svn-fe}/
  cp -p gitweb/INSTALL %{buildroot}%{_pkgdocdir}/INSTALL.gitweb
-@@ -971,13 +971,7 @@
+@@ -971,13 +972,7 @@
  # endif use_systemd
  
  %files -f bin-man-doc-git-files
@@ -190,7 +191,7 @@
  %{_datadir}/git-core/templates/hooks/fsmonitor-watchman.sample
  %{_datadir}/git-core/templates/hooks/pre-rebase.sample
  %{_datadir}/git-core/templates/hooks/prepare-commit-msg.sample
-@@ -992,8 +986,6 @@
+@@ -992,8 +987,6 @@
  %license COPYING
  # exclude is best way here because of troubles with symlinks inside git-core/
  %exclude %{_datadir}/git-core/contrib/diff-highlight
@@ -199,7 +200,7 @@
  %exclude %{_datadir}/git-core/templates/hooks/fsmonitor-watchman.sample
  %exclude %{_datadir}/git-core/templates/hooks/pre-rebase.sample
  %exclude %{_datadir}/git-core/templates/hooks/prepare-commit-msg.sample
-@@ -1006,7 +998,6 @@
+@@ -1006,7 +999,6 @@
  %exclude %{_pkgdocdir}/contrib/*/*.py[co]
  %endif
  # endif rhel <= 7
@@ -207,7 +208,7 @@
  
  %if %{with libsecret}
  %files credential-libsecret
-@@ -1017,7 +1008,7 @@
+@@ -1017,7 +1009,7 @@
  
  %if %{with cvs}
  %files cvs
@@ -216,7 +217,7 @@
  %{_bindir}/git-cvsserver
  %{gitexecdir}/*cvs*
  %{?with_docs:%{_mandir}/man1/*cvs*.1*}
-@@ -1026,7 +1017,7 @@
+@@ -1026,7 +1018,7 @@
  # endif with cvs
  
  %files daemon
@@ -225,7 +226,7 @@
  %if %{use_systemd}
  %{_unitdir}/git.socket
  %{_unitdir}/git@.service
-@@ -1047,13 +1038,13 @@
+@@ -1047,13 +1039,13 @@
  # endif ! emacs_filesystem
  
  %files email
@@ -241,7 +242,7 @@
  %{_bindir}/*gitk*
  %{_datadir}/gitk
  %{?with_docs:%{_mandir}/man1/*gitk*.1*}
-@@ -1061,7 +1052,7 @@
+@@ -1061,7 +1053,7 @@
  
  %files -n gitweb
  %{_pkgdocdir}/*.gitweb
@@ -250,7 +251,7 @@
  %{?with_docs:%{_mandir}/man1/gitweb.1*}
  %{?with_docs:%{_mandir}/man5/gitweb.conf.5*}
  %{?with_docs:%{_pkgdocdir}/gitweb*.html}
-@@ -1074,25 +1065,28 @@
+@@ -1074,25 +1066,28 @@
  %{gitexecdir}/git-citool
  %{_datadir}/applications/*git-gui.desktop
  %{_datadir}/git-gui/
@@ -283,7 +284,7 @@
  %{?with_docs:%{_mandir}/man1/*p4*.1*}
  %{?with_docs:%{_pkgdocdir}/*p4*.html}
  %endif
-@@ -1105,13 +1099,13 @@
+@@ -1105,13 +1100,13 @@
  
  %files subtree
  %{gitexecdir}/git-subtree

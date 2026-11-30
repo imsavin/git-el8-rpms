@@ -1,6 +1,6 @@
-# Единая точка правды про версию git и его исходники.
-# Правится скриптом ./update-version.sh <версия>, его же и проверяйте git diff.
-# Формат — обычный shell, файл используется через `source`.
+# The single source of truth about the git version and its sources.
+# Edited by ./update-version.sh <version> — check git diff there as well.
+# Plain shell: the file is used through `source`.
 
 GIT_VERSION=2.56.1
 TARBALL=git-2.56.1.tar.xz

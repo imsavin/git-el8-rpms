@@ -1,23 +1,25 @@
 # ============================================================================
-#  Rocky Linux 8 + toolchain -> пакеты git (версия задаёт build.env, который
-#  пишет ../build.sh; версия в репозитории лежит в ../VERSIONS).
+#  Rocky Linux 8 + toolchain -> git packages (the version comes from build.env,
+#  which ../build.sh writes; the version in the repository lives in ../VERSIONS).
 #
-#  Запускается соседним скриптом: ../build.sh   (он же делает входы в ~/.bld)
-#  Вручную:
+#  Started by the neighbouring script: ../build.sh   (it also stages the inputs
+#  in ~/.bld)
+#  By hand:
 #    sudo APPTAINER_TMPDIR=$HOME/.bld apptainer build --force --writable-tmpfs \
 #         --bind $HOME/.bld:/mnt rocky8-git.sif container/rocky8.def
 #
-#  Пакетообразование не самописное: SPECS/git.spec — это spec из
-#  git-2.43.7-1.el8_10.src.rpm (AppStream Rocky 8.10) с поднятой версией,
-#  поэтому набор подпакетов совпадает с дистрибутивным:
+#  The packaging is not home-grown: SPECS/git.spec is the spec from
+#  git-2.43.7-1.el8_10.src.rpm (Rocky 8.10 AppStream) with a bumped version, so
+#  the subpackage set matches the distribution one:
 #    git git-core git-core-doc git-all git-daemon git-email git-svn gitweb gitk
 #    git-gui git-subtree git-credential-libsecret
 #    perl-Git perl-Git-SVN + debuginfo/debugsource
-#  git-instaweb в этом спеке выключён по умолчанию (тянет httpd) —
-#  он добавляется сборкой с WITH_INSTAWEB=1.
+#  git-instaweb is off by default in this spec (it pulls in httpd) —
+#  it is added by building with WITH_INSTAWEB=1.
 #
-#  Внутри def нет ни одной версии и ни одного % в начале строки: rpmbuild-макросы
-#  живут в спеке, а Apptainer-парсер считает строку с % в начале началом секции.
+#  The def contains no version and no % at the start of a line: rpmbuild macros
+#  belong to the spec, while the Apptainer parser treats a line starting with %
+#  as the start of a section.
 # ============================================================================
 
 Bootstrap: docker
@@ -34,8 +36,8 @@ From: rockylinux:8
     export LC_ALL=C LANG=C
 
     if [ ! -f /mnt/spec/build.env ]; then
-        echo "Нет /mnt/spec/build.env: собирайте через ./build.sh" >&2
-        echo "(он монтирует рабочую папку в /mnt: --bind \$WORKDIR:/mnt)" >&2
+        echo "no /mnt/spec/build.env: build through ./build.sh" >&2
+        echo "(it mounts the work dir into /mnt: --bind \$WORKDIR:/mnt)" >&2
         exit 1
     fi
     # GIT_VERSION, TARBALL, SHA256, WITH_TESTS, NO_RUST, WITH_INSTAWEB
@@ -43,15 +45,15 @@ From: rockylinux:8
 
     echo "$SHA256  /mnt/spec/$TARBALL" | sha256sum -c -
 
-    # -------------------------------- build-dependencies: из самого спека,
-    # чтобы список зависимостей не жил в двух местах
+    # -------------------------------- build-dependencies: taken from the spec
+    # itself, so the dependency list does not live in two places
     dnf -y install dnf-plugins-core rpm-build
     dnf config-manager --set-enabled powertools || true
     dnf -y builddep /mnt/spec/git.spec
 
-    # ------------------------------------------------------------- сборка
+    # ------------------------------------------------------------- the build
     if [ "${WITH_TESTS:-0}" = 1 ]; then TESTOPTS=-with; else TESTOPTS=-without; fi
-    # git-instaweb выключён в спеке (%bcond_with instaweb): включаем по запросу
+    # git-instaweb is off in the spec (%bcond_with instaweb): enable on request
     if [ "${WITH_INSTAWEB:-0}" = 1 ]; then INSTAWEB=--with; else INSTAWEB=--without; fi
     if [ "${NO_RUST:-0}" = 1 ]; then export NO_RUST=YesPlease; fi
 
@@ -61,7 +63,7 @@ From: rockylinux:8
         --define "_sourcedir /mnt/spec" \
         /mnt/spec/git.spec
 
-    # ----------------------------------------- RPM: в образ и в /mnt/out
+    # ----------------------------------------- RPMs: into the image and /mnt/out
     mkdir -p /opt/git-rpms
     cp -a /build/rpmbuild/RPMS/*/*.rpm /opt/git-rpms/
     cp -a /mnt/spec/build.env /mnt/spec/git.spec /opt/git-rpms/
@@ -70,14 +72,14 @@ From: rockylinux:8
     mkdir -p /mnt/out/rpms
     cp -a /opt/git-rpms/. /mnt/out/rpms/
 
-    # ------------------------------------------------------- чистка образа
+    # ------------------------------------------------- cleaning up the image
     rm -rf /build/rpmbuild/BUILD /build/rpmbuild/BUILDROOT
     dnf clean all
     rm -rf /var/cache/dnf /var/cache/yum
 
-# Смоук-тест: весь набор пакетов устанавливается, git работает.
-# Пишется в tmpfs-overlay (--writable-tmpfs), поэтому в образ не попадает:
-# `apptainer test rocky8-git.sif` можно запускать сколько угодно раз.
+# Smoke test: the whole package set installs, git works.
+# It writes into the tmpfs overlay (--writable-tmpfs), so nothing lands in the
+# image: `apptainer test rocky8-git.sif` can be run as many times as you like.
 %test
     set -eux
     export LC_ALL=C
@@ -108,4 +110,4 @@ From: rockylinux:8
     perl -e 'use Git; print "Git.pm ok\n"'
     git help -a > /dev/null
 
-    echo "OK: git $GIT_VERSION собран и работает"
+    echo "OK: git $GIT_VERSION built and working"
