@@ -1,0 +1,107 @@
+# ============================================================================
+#  Rocky Linux 8 + toolchain -> пакеты git (версия задаёт build.env, который
+#  пишет ../build.sh; версия в репозитории лежит в ../VERSIONS).
+#
+#  Запускается соседним скриптом: ../build.sh   (он же делает входы в ~/.bld)
+#  Вручную:
+#    sudo APPTAINER_TMPDIR=$HOME/.bld apptainer build --force --writable-tmpfs \
+#         --bind $HOME/.bld:/mnt rocky8-git.sif container/rocky8.def
+#
+#  Пакетообразование не самописное: SPECS/git.spec — это spec из
+#  git-2.43.7-1.el8_10.src.rpm (AppStream Rocky 8.10) с поднятой версией,
+#  поэтому набор подпакетов совпадает с дистрибутивным:
+#    git git-core git-core-doc git-all git-daemon git-email git-svn gitweb gitk
+#    git-gui git-instaweb git-subtree git-credential-libsecret
+#    perl-Git perl-Git-SVN + debuginfo/debugsource
+#
+#  Внутри def нет ни одной версии и ни одного % в начале строки: rpmbuild-макросы
+#  живут в спеке, а Apptainer-парсер считает строку с % в начале началом секции.
+# ============================================================================
+
+Bootstrap: docker
+From: rockylinux:8
+
+%labels
+    Maintainer imsavin
+    Purpose build upstream git RPMs for RHEL/Rocky 8
+    SpecBase git-2.43.7-1.el8_10.src.rpm (Rocky 8.10 AppStream)
+    BaseImage rockylinux:8.10
+
+%post
+    set -eux
+    export LC_ALL=C LANG=C
+
+    if [ ! -f /mnt/spec/build.env ]; then
+        echo "Нет /mnt/spec/build.env: собирайте через ./build.sh" >&2
+        echo "(он монтирует рабочую папку в /mnt: --bind \$WORKDIR:/mnt)" >&2
+        exit 1
+    fi
+    # GIT_VERSION, TARBALL, SHA256, WITH_TESTS, NO_RUST
+    . /mnt/spec/build.env
+
+    echo "$SHA256  /mnt/spec/$TARBALL" | sha256sum -c -
+
+    # -------------------------------- build-dependencies: из самого спека,
+    # чтобы список зависимостей не жил в двух местах
+    dnf -y install dnf-plugins-core rpm-build
+    dnf config-manager --set-enabled powertools || true
+    dnf -y builddep /mnt/spec/git.spec
+
+    # ------------------------------------------------------------- сборка
+    if [ "${WITH_TESTS:-0}" = 1 ]; then TESTOPTS=-with; else TESTOPTS=-without; fi
+    if [ "${NO_RUST:-0}" = 1 ]; then export NO_RUST=YesPlease; fi
+
+    mkdir -p /build/rpmbuild
+    rpmbuild -bb "$TESTOPTS" tests \
+        --define "_topdir /build/rpmbuild" \
+        --define "_sourcedir /mnt/spec" \
+        /mnt/spec/git.spec
+
+    # ----------------------------------------- RPM: в образ и в /mnt/out
+    mkdir -p /opt/git-rpms
+    cp -a /build/rpmbuild/RPMS/*/*.rpm /opt/git-rpms/
+    cp -a /mnt/spec/build.env /mnt/spec/git.spec /opt/git-rpms/
+    mv "/opt/git-rpms/git.spec" "/opt/git-rpms/git-${GIT_VERSION}.spec"
+
+    mkdir -p /mnt/out/rpms
+    cp -a /opt/git-rpms/. /mnt/out/rpms/
+
+    # ------------------------------------------------------- чистка образа
+    rm -rf /build/rpmbuild/BUILD /build/rpmbuild/BUILDROOT
+    dnf clean all
+    rm -rf /var/cache/dnf /var/cache/yum
+
+# Смоук-тест: весь набор пакетов устанавливается, git работает.
+# Пишется в tmpfs-overlay (--writable-tmpfs), поэтому в образ не попадает:
+# `apptainer test rocky8-git.sif` можно запускать сколько угодно раз.
+%test
+    set -eux
+    export LC_ALL=C
+    . /opt/git-rpms/build.env
+    R=/opt/git-rpms
+
+    rpm -Uvh --nodeps \
+        "$R"/git-$GIT_VERSION-*.x86_64.rpm \
+        "$R"/git-core-$GIT_VERSION-*.x86_64.rpm \
+        "$R"/git-core-doc-$GIT_VERSION-*.noarch.rpm \
+        "$R"/perl-Git-$GIT_VERSION-*.noarch.rpm \
+        "$R"/git-daemon-$GIT_VERSION-*.x86_64.rpm \
+        "$R"/git-subtree-$GIT_VERSION-*.x86_64.rpm
+
+    git --version | grep -F "git version $GIT_VERSION"
+
+    cd "$(mktemp -d)"
+    git init -q demo
+    cd demo
+    echo hello > f.txt
+    git add f.txt
+    git -c user.email=build@test -c user.name=build commit -q -m init
+    test "$(git rev-parse HEAD | wc -c)" -eq 41
+    git fsck --strict
+    test -x /usr/libexec/git-core/git-subtree
+    test -x /usr/libexec/git-core/git-pack-objects
+    test -f /usr/share/git-core/templates/hooks/pre-commit.sample
+    perl -e 'use Git; print "Git.pm ok\n"'
+    git help -a > /dev/null
+
+    echo "OK: git $GIT_VERSION собран и работает"

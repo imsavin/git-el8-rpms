@@ -1,0 +1,8 @@
+# продукты сборки — в репозиторий не класть
+*.sif
+*.rpm
+*.src.rpm
+*.tar.xz
+*.tar.sign
+.work/
+sources/

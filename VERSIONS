@@ -1,0 +1,9 @@
+# Единая точка правды про версию git и его исходники.
+# Правится скриптом ./update-version.sh <версия>, его же и проверяйте git diff.
+# Формат — обычный shell, файл используется через `source`.
+
+GIT_VERSION=2.56.1
+TARBALL=git-2.56.1.tar.xz
+SIGN=git-2.56.1.tar.sign
+SHA256=f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f
+UPSTREAM=https://cdn.kernel.org/pub/software/scm/git

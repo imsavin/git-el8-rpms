@@ -1,0 +1,242 @@
+--- a/SPECS/upstream/rocky-8.10-git-2.43.7.spec
++++ b/SPECS/git.spec
+@@ -92,7 +92,7 @@
+ #global rcrev   .rc0
+ 
+ Name:           git
+-Version:        2.43.7
++Version:        2.56.1
+ Release:        1%{?rcrev}%{?dist}
+ Summary:        Fast Version Control System
+ License:        GPLv2
+@@ -123,37 +123,28 @@
+ Source99:       print-failed-test-output
+ 
+ # https://bugzilla.redhat.com/490602
+-Patch0:         git-cvsimport-Ignore-cvsps-2.2b1-Branches-output.patch
+-Patch1:         0001-Switch-git-instaweb-default-to-apache-2.26.2.patch
+ # https://bugzilla.redhat.com/show_bug.cgi?id=1619113
+-Patch2:         git-2.43.0-core-crypto-hmac.patch
+ 
+ # https://bugzilla.redhat.com/2114531
+ # tests: try harder to find open ports for apache, git, and svn
+ #
+ # https://github.com/tmzullinger/git/commit/aedeaaf788
+-Patch3:         0001-t-lib-httpd-try-harder-to-find-a-port-for-apache.patch
+ # https://github.com/tmzullinger/git/commit/16750d024c
+-Patch4:         0002-t-lib-git-daemon-try-harder-to-find-a-port.patch
+ # https://github.com/tmzullinger/git/commit/aa5105dc11
+-Patch5:         0003-t-lib-git-svn-try-harder-to-find-a-port.patch
+ 
+ # attr: read attributes from HEAD when bare repo
+ #
+ # https://github.com/git/git/commit/2386535511d1181afd4e892e2a866ffe5e1d7d21
+-Patch6:         git-2.43.0-slow-shallow-clones.patch
+ 
+ # Adds the option to sanitize sideband channel messages
+ # CVE-2024-52005 wasn't fixed by upstream. This patch adds the option to harden Git against it.
+ # The default behaviour of Git remains unchanged.
+ #
+ # https://github.com/gitgitgadget/git/pull/1853
+-Patch7:         git-2.43.5-sanitize-sideband-channel-messages.patch
+ 
+ # t: avoid git config syntax from newer releases
+ #
+ # https://github.com/git/git/commit/428c9241c6918f52ac22fb8e83ce7c736a2f5e00
+-Patch8:         git-2.43.7-t-avoid-git-config-syntax-from-newer-releases.patch
+ 
+ %if %{with docs}
+ # pod2man is needed to build Git.3pm
+@@ -180,6 +171,11 @@
+ BuildRequires:  findutils
+ BuildRequires:  gawk
+ BuildRequires:  gcc
++# git 2.56.x содержит часть кода на Rust (Cargo.toml: rust-version = 1.49,
++# внешних крейтов нет) — в RHEL8 есть rust/cargo 1.97 из AppStream.
++# Если Rust не нужен, передайте rpmbuild NO_RUST=YesPlease (см. %build).
++BuildRequires:  rust
++BuildRequires:  cargo
+ BuildRequires:  gettext
+ BuildRequires:  gnupg2
+ BuildRequires:  libcurl-devel
+@@ -640,7 +636,8 @@
+ 
+ # Move contrib/{contacts,subtree} docs to Documentation so they build with the
+ # proper asciidoc/docbook/xmlto options
+-mv contrib/{contacts,subtree}/git-*.txt Documentation/
++# (в git 2.56 они уже .adoc, а не .txt)
++mv contrib/{contacts,subtree}/git-*.adoc Documentation/
+ 
+ %build
+ # Improve build reproducibility
+@@ -673,11 +670,7 @@
+ # endif with python2
+ 
+ # Use python3 to avoid an unnecessary python2 dependency, if possible.
+-%if %{with python3}
+-sed -i -e '1s@#!\( */usr/bin/env python\|%{__python2}\)$@#!%{__python3}@' \
+-    contrib/hg-to-git/hg-to-git.py
+-%endif
+-# endif with python3
++# (contrib/hg-to-git удалён из git 2.56 — обработка не нужна)
+ 
+ %install
+ %make_install %{?with_docs:install-doc}
+@@ -685,14 +678,7 @@
+ %make_install -C contrib/contacts
+ 
+ %global elispdir %{_emacs_sitelispdir}/git
+-pushd contrib/emacs >/dev/null
+-for el in *.el ; do
+-    # Note: No byte-compiling is done.  These .el files are one-line stubs
+-    # which only serve to point users to better alternatives.
+-    install -Dpm 644 $el %{buildroot}%{elispdir}/$el
+-    rm -f $el # clean up to avoid cruft in git-core-doc
+-done
+-popd >/dev/null
++# contrib/emacs в git 2.56 удалён (заглушки для emacs переехали на git-scm.com)
+ 
+ %if %{with libsecret}
+ install -pm 755 contrib/credential/libsecret/git-credential-libsecret \
+@@ -783,12 +769,7 @@
+ install -pm 644 contrib/completion/git-completion.tcsh \
+     %{buildroot}%{_datadir}/git-core/contrib/completion/
+ 
+-# Move contrib/hooks out of %%docdir
+-mkdir -p %{buildroot}%{_datadir}/git-core/contrib
+-mv contrib/hooks %{buildroot}%{_datadir}/git-core/contrib
+-pushd contrib > /dev/null
+-ln -s ../../../git-core/contrib/hooks
+-popd > /dev/null
++# contrib/hooks в git 2.56 удалён из дерева исходников — не переносим
+ 
+ # Install git-prompt.sh
+ mkdir -p %{buildroot}%{_datadir}/git-core/contrib/completion
+@@ -832,7 +813,7 @@
+ # contrib
+ not_core_doc_re="(git-(cvs|gui|citool|daemon|instaweb|subtree))|p4|svn|email|gitk|gitweb"
+ mkdir -p %{buildroot}%{_pkgdocdir}/
+-cp -pr CODE_OF_CONDUCT.md README.md Documentation/*.txt Documentation/RelNotes contrib %{buildroot}%{_pkgdocdir}/
++cp -pr CODE_OF_CONDUCT.md README.md Documentation/*.adoc Documentation/RelNotes contrib %{buildroot}%{_pkgdocdir}/
+ # Remove contrib/ files/dirs which have nothing useful for documentation
+ rm -rf %{buildroot}%{_pkgdocdir}/contrib/{contacts,credential,svn-fe}/
+ cp -p gitweb/INSTALL %{buildroot}%{_pkgdocdir}/INSTALL.gitweb
+@@ -971,13 +952,7 @@
+ # endif use_systemd
+ 
+ %files -f bin-man-doc-git-files
+-%if %{emacs_filesystem}
+-%{elispdir}
+-%endif
+-# endif emacs_filesystem
+ %{_datadir}/git-core/contrib/diff-highlight
+-%{_datadir}/git-core/contrib/hooks/update-paranoid
+-%{_datadir}/git-core/contrib/hooks/setgitperms.perl
+ %{_datadir}/git-core/templates/hooks/fsmonitor-watchman.sample
+ %{_datadir}/git-core/templates/hooks/pre-rebase.sample
+ %{_datadir}/git-core/templates/hooks/prepare-commit-msg.sample
+@@ -992,8 +967,6 @@
+ %license COPYING
+ # exclude is best way here because of troubles with symlinks inside git-core/
+ %exclude %{_datadir}/git-core/contrib/diff-highlight
+-%exclude %{_datadir}/git-core/contrib/hooks/update-paranoid
+-%exclude %{_datadir}/git-core/contrib/hooks/setgitperms.perl
+ %exclude %{_datadir}/git-core/templates/hooks/fsmonitor-watchman.sample
+ %exclude %{_datadir}/git-core/templates/hooks/pre-rebase.sample
+ %exclude %{_datadir}/git-core/templates/hooks/prepare-commit-msg.sample
+@@ -1006,7 +979,6 @@
+ %exclude %{_pkgdocdir}/contrib/*/*.py[co]
+ %endif
+ # endif rhel <= 7
+-%{_pkgdocdir}/contrib/hooks
+ 
+ %if %{with libsecret}
+ %files credential-libsecret
+@@ -1017,7 +989,7 @@
+ 
+ %if %{with cvs}
+ %files cvs
+-%{_pkgdocdir}/*git-cvs*.txt
++%{_pkgdocdir}/*git-cvs*.adoc
+ %{_bindir}/git-cvsserver
+ %{gitexecdir}/*cvs*
+ %{?with_docs:%{_mandir}/man1/*cvs*.1*}
+@@ -1026,7 +998,7 @@
+ # endif with cvs
+ 
+ %files daemon
+-%{_pkgdocdir}/git-daemon*.txt
++%{_pkgdocdir}/git-daemon*.adoc
+ %if %{use_systemd}
+ %{_unitdir}/git.socket
+ %{_unitdir}/git@.service
+@@ -1047,13 +1019,13 @@
+ # endif ! emacs_filesystem
+ 
+ %files email
+-%{_pkgdocdir}/*email*.txt
++%{_pkgdocdir}/*email*.adoc
+ %{gitexecdir}/*email*
+ %{?with_docs:%{_mandir}/man1/*email*.1*}
+ %{?with_docs:%{_pkgdocdir}/*email*.html}
+ 
+ %files -n gitk
+-%{_pkgdocdir}/*gitk*.txt
++%{_pkgdocdir}/*gitk*.adoc
+ %{_bindir}/*gitk*
+ %{_datadir}/gitk
+ %{?with_docs:%{_mandir}/man1/*gitk*.1*}
+@@ -1061,7 +1033,7 @@
+ 
+ %files -n gitweb
+ %{_pkgdocdir}/*.gitweb
+-%{_pkgdocdir}/gitweb*.txt
++%{_pkgdocdir}/gitweb*.adoc
+ %{?with_docs:%{_mandir}/man1/gitweb.1*}
+ %{?with_docs:%{_mandir}/man5/gitweb.conf.5*}
+ %{?with_docs:%{_pkgdocdir}/gitweb*.html}
+@@ -1074,8 +1046,8 @@
+ %{gitexecdir}/git-citool
+ %{_datadir}/applications/*git-gui.desktop
+ %{_datadir}/git-gui/
+-%{_pkgdocdir}/git-gui.txt
+-%{_pkgdocdir}/git-citool.txt
++%{_pkgdocdir}/git-gui.adoc
++%{_pkgdocdir}/git-citool.adoc
+ %{?with_docs:%{_mandir}/man1/git-gui.1*}
+ %{?with_docs:%{_pkgdocdir}/git-gui.html}
+ %{?with_docs:%{_mandir}/man1/git-citool.1*}
+@@ -1084,7 +1056,7 @@
+ %files instaweb
+ %defattr(-,root,root)
+ %{gitexecdir}/git-instaweb
+-%{_pkgdocdir}/git-instaweb.txt
++%{_pkgdocdir}/git-instaweb.adoc
+ %{?with_docs:%{_mandir}/man1/git-instaweb.1*}
+ %{?with_docs:%{_pkgdocdir}/git-instaweb.html}
+ 
+@@ -1092,7 +1064,7 @@
+ %files p4
+ %{gitexecdir}/*p4*
+ %{gitexecdir}/mergetools/p4merge
+-%{_pkgdocdir}/*p4*.txt
++%{_pkgdocdir}/*p4*.adoc
+ %{?with_docs:%{_mandir}/man1/*p4*.1*}
+ %{?with_docs:%{_pkgdocdir}/*p4*.html}
+ %endif
+@@ -1105,13 +1077,13 @@
+ 
+ %files subtree
+ %{gitexecdir}/git-subtree
+-%{_pkgdocdir}/git-subtree.txt
++%{_pkgdocdir}/git-subtree.adoc
+ %{?with_docs:%{_mandir}/man1/git-subtree.1*}
+ %{?with_docs:%{_pkgdocdir}/git-subtree.html}
+ 
+ %files svn
+ %{gitexecdir}/git-svn
+-%{_pkgdocdir}/git-svn.txt
++%{_pkgdocdir}/git-svn.adoc
+ %{?with_docs:%{_mandir}/man1/git-svn.1*}
+ %{?with_docs:%{_pkgdocdir}/git-svn.html}
+ 
