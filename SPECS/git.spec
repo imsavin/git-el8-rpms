@@ -74,6 +74,11 @@
 %bcond_without              p4
 %endif
 
+# Allow instaweb subpackage to be toggled via --with/--without.
+# По умолчанию выключен: git-instaweb тянет httpd, а им почти не пользуются.
+# Включается сборкой с --with instaweb (см. WITH_INSTAWEB в ./build.sh).
+%bcond_with                 instaweb
+
 # Hardening flags for EL-7
 %if 0%{?rhel} == 7
 %global _hardened_build     1
@@ -341,7 +346,10 @@ Requires:       git-p4 = %{version}-%{release}
 # endif with p4
 Requires:       git-subtree = %{version}-%{release}
 Requires:       git-svn = %{version}-%{release}
+%if %{with instaweb}
 Requires:       git-instaweb = %{version}-%{release}
+%endif
+# endif with instaweb
 Requires:       gitk = %{version}-%{release}
 Requires:       perl-Git = %{version}-%{release}
 %if ! %{defined perl_bootstrap}
@@ -480,6 +488,7 @@ Requires:       tk >= 8.4
 %description gui
 %{summary}.
 
+%if %{with instaweb}
 %package instaweb
 Summary:        Repository browser in gitweb
 BuildArch:      noarch
@@ -490,6 +499,8 @@ Requires:       httpd
 %description instaweb
 A simple script to set up gitweb and a web server for browsing the local
 repository.
+%endif
+# endif with instaweb
 
 %if %{with p4}
 %package p4
@@ -725,6 +736,14 @@ find %{buildroot} Documentation -type f -name 'git-p4*' -exec rm -f {} ';'
 rm -f %{buildroot}%{gitexecdir}/mergetools/p4merge
 %endif
 # endif without p4
+
+%if %{without instaweb}
+# Подпакет git-instaweb не собран: убираем сам скрипт, его man-страницу и
+#Documentation/*instaweb* — и в buildroot, и в дереве исходников (иначе
+# .adoc/.html попали бы в документацию git-core-doc как лишние файлы).
+find %{buildroot} Documentation -type f -name 'git-instaweb*' -exec rm -f {} ';'
+%endif
+# endif without instaweb
 
 # Remove unneeded git-remote-testsvn so git-svn can be noarch
 rm -f %{buildroot}%{gitexecdir}/git-remote-testsvn
@@ -1053,12 +1072,15 @@ rmdir --ignore-fail-on-non-empty "$testdir"
 %{?with_docs:%{_mandir}/man1/git-citool.1*}
 %{?with_docs:%{_pkgdocdir}/git-citool.html}
 
+%if %{with instaweb}
 %files instaweb
 %defattr(-,root,root)
 %{gitexecdir}/git-instaweb
 %{_pkgdocdir}/git-instaweb.adoc
 %{?with_docs:%{_mandir}/man1/git-instaweb.1*}
 %{?with_docs:%{_pkgdocdir}/git-instaweb.html}
+%endif
+# endif with instaweb
 
 %if %{with p4}
 %files p4

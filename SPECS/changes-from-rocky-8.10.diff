@@ -1,6 +1,18 @@
 --- a/SPECS/upstream/rocky-8.10-git-2.43.7.spec
 +++ b/SPECS/git.spec
-@@ -92,7 +92,7 @@
+@@ -74,6 +74,11 @@
+ %bcond_without              p4
+ %endif
+ 
++# Allow instaweb subpackage to be toggled via --with/--without.
++# По умолчанию выключен: git-instaweb тянет httpd, а им почти не пользуются.
++# Включается сборкой с --with instaweb (см. WITH_INSTAWEB в ./build.sh).
++%bcond_with                 instaweb
++
+ # Hardening flags for EL-7
+ %if 0%{?rhel} == 7
+ %global _hardened_build     1
+@@ -92,7 +97,7 @@
  #global rcrev   .rc0
  
  Name:           git
@@ -9,7 +21,7 @@
  Release:        1%{?rcrev}%{?dist}
  Summary:        Fast Version Control System
  License:        GPLv2
-@@ -123,37 +123,28 @@
+@@ -123,37 +128,28 @@
  Source99:       print-failed-test-output
  
  # https://bugzilla.redhat.com/490602
@@ -47,7 +59,7 @@
  
  %if %{with docs}
  # pod2man is needed to build Git.3pm
-@@ -180,6 +171,11 @@
+@@ -180,6 +176,11 @@
  BuildRequires:  findutils
  BuildRequires:  gawk
  BuildRequires:  gcc
@@ -59,7 +71,35 @@
  BuildRequires:  gettext
  BuildRequires:  gnupg2
  BuildRequires:  libcurl-devel
-@@ -640,7 +636,8 @@
+@@ -345,7 +346,10 @@
+ # endif with p4
+ Requires:       git-subtree = %{version}-%{release}
+ Requires:       git-svn = %{version}-%{release}
++%if %{with instaweb}
+ Requires:       git-instaweb = %{version}-%{release}
++%endif
++# endif with instaweb
+ Requires:       gitk = %{version}-%{release}
+ Requires:       perl-Git = %{version}-%{release}
+ %if ! %{defined perl_bootstrap}
+@@ -484,6 +488,7 @@
+ %description gui
+ %{summary}.
+ 
++%if %{with instaweb}
+ %package instaweb
+ Summary:        Repository browser in gitweb
+ BuildArch:      noarch
+@@ -494,6 +499,8 @@
+ %description instaweb
+ A simple script to set up gitweb and a web server for browsing the local
+ repository.
++%endif
++# endif with instaweb
+ 
+ %if %{with p4}
+ %package p4
+@@ -640,7 +647,8 @@
  
  # Move contrib/{contacts,subtree} docs to Documentation so they build with the
  # proper asciidoc/docbook/xmlto options
@@ -69,7 +109,7 @@
  
  %build
  # Improve build reproducibility
-@@ -673,11 +670,7 @@
+@@ -673,11 +681,7 @@
  # endif with python2
  
  # Use python3 to avoid an unnecessary python2 dependency, if possible.
@@ -82,7 +122,7 @@
  
  %install
  %make_install %{?with_docs:install-doc}
-@@ -685,14 +678,7 @@
+@@ -685,14 +689,7 @@
  %make_install -C contrib/contacts
  
  %global elispdir %{_emacs_sitelispdir}/git
@@ -98,7 +138,22 @@
  
  %if %{with libsecret}
  install -pm 755 contrib/credential/libsecret/git-credential-libsecret \
-@@ -783,12 +769,7 @@
+@@ -740,6 +737,14 @@
+ %endif
+ # endif without p4
+ 
++%if %{without instaweb}
++# Подпакет git-instaweb не собран: убираем сам скрипт, его man-страницу и
++#Documentation/*instaweb* — и в buildroot, и в дереве исходников (иначе
++# .adoc/.html попали бы в документацию git-core-doc как лишние файлы).
++find %{buildroot} Documentation -type f -name 'git-instaweb*' -exec rm -f {} ';'
++%endif
++# endif without instaweb
++
+ # Remove unneeded git-remote-testsvn so git-svn can be noarch
+ rm -f %{buildroot}%{gitexecdir}/git-remote-testsvn
+ 
+@@ -783,12 +788,7 @@
  install -pm 644 contrib/completion/git-completion.tcsh \
      %{buildroot}%{_datadir}/git-core/contrib/completion/
  
@@ -112,7 +167,7 @@
  
  # Install git-prompt.sh
  mkdir -p %{buildroot}%{_datadir}/git-core/contrib/completion
-@@ -832,7 +813,7 @@
+@@ -832,7 +832,7 @@
  # contrib
  not_core_doc_re="(git-(cvs|gui|citool|daemon|instaweb|subtree))|p4|svn|email|gitk|gitweb"
  mkdir -p %{buildroot}%{_pkgdocdir}/
@@ -121,7 +176,7 @@
  # Remove contrib/ files/dirs which have nothing useful for documentation
  rm -rf %{buildroot}%{_pkgdocdir}/contrib/{contacts,credential,svn-fe}/
  cp -p gitweb/INSTALL %{buildroot}%{_pkgdocdir}/INSTALL.gitweb
-@@ -971,13 +952,7 @@
+@@ -971,13 +971,7 @@
  # endif use_systemd
  
  %files -f bin-man-doc-git-files
@@ -135,7 +190,7 @@
  %{_datadir}/git-core/templates/hooks/fsmonitor-watchman.sample
  %{_datadir}/git-core/templates/hooks/pre-rebase.sample
  %{_datadir}/git-core/templates/hooks/prepare-commit-msg.sample
-@@ -992,8 +967,6 @@
+@@ -992,8 +986,6 @@
  %license COPYING
  # exclude is best way here because of troubles with symlinks inside git-core/
  %exclude %{_datadir}/git-core/contrib/diff-highlight
@@ -144,7 +199,7 @@
  %exclude %{_datadir}/git-core/templates/hooks/fsmonitor-watchman.sample
  %exclude %{_datadir}/git-core/templates/hooks/pre-rebase.sample
  %exclude %{_datadir}/git-core/templates/hooks/prepare-commit-msg.sample
-@@ -1006,7 +979,6 @@
+@@ -1006,7 +998,6 @@
  %exclude %{_pkgdocdir}/contrib/*/*.py[co]
  %endif
  # endif rhel <= 7
@@ -152,7 +207,7 @@
  
  %if %{with libsecret}
  %files credential-libsecret
-@@ -1017,7 +989,7 @@
+@@ -1017,7 +1008,7 @@
  
  %if %{with cvs}
  %files cvs
@@ -161,7 +216,7 @@
  %{_bindir}/git-cvsserver
  %{gitexecdir}/*cvs*
  %{?with_docs:%{_mandir}/man1/*cvs*.1*}
-@@ -1026,7 +998,7 @@
+@@ -1026,7 +1017,7 @@
  # endif with cvs
  
  %files daemon
@@ -170,7 +225,7 @@
  %if %{use_systemd}
  %{_unitdir}/git.socket
  %{_unitdir}/git@.service
-@@ -1047,13 +1019,13 @@
+@@ -1047,13 +1038,13 @@
  # endif ! emacs_filesystem
  
  %files email
@@ -186,7 +241,7 @@
  %{_bindir}/*gitk*
  %{_datadir}/gitk
  %{?with_docs:%{_mandir}/man1/*gitk*.1*}
-@@ -1061,7 +1033,7 @@
+@@ -1061,7 +1052,7 @@
  
  %files -n gitweb
  %{_pkgdocdir}/*.gitweb
@@ -195,7 +250,7 @@
  %{?with_docs:%{_mandir}/man1/gitweb.1*}
  %{?with_docs:%{_mandir}/man5/gitweb.conf.5*}
  %{?with_docs:%{_pkgdocdir}/gitweb*.html}
-@@ -1074,8 +1046,8 @@
+@@ -1074,25 +1065,28 @@
  %{gitexecdir}/git-citool
  %{_datadir}/applications/*git-gui.desktop
  %{_datadir}/git-gui/
@@ -206,7 +261,9 @@
  %{?with_docs:%{_mandir}/man1/git-gui.1*}
  %{?with_docs:%{_pkgdocdir}/git-gui.html}
  %{?with_docs:%{_mandir}/man1/git-citool.1*}
-@@ -1084,7 +1056,7 @@
+ %{?with_docs:%{_pkgdocdir}/git-citool.html}
+ 
++%if %{with instaweb}
  %files instaweb
  %defattr(-,root,root)
  %{gitexecdir}/git-instaweb
@@ -214,8 +271,10 @@
 +%{_pkgdocdir}/git-instaweb.adoc
  %{?with_docs:%{_mandir}/man1/git-instaweb.1*}
  %{?with_docs:%{_pkgdocdir}/git-instaweb.html}
++%endif
++# endif with instaweb
  
-@@ -1092,7 +1064,7 @@
+ %if %{with p4}
  %files p4
  %{gitexecdir}/*p4*
  %{gitexecdir}/mergetools/p4merge
@@ -224,7 +283,7 @@
  %{?with_docs:%{_mandir}/man1/*p4*.1*}
  %{?with_docs:%{_pkgdocdir}/*p4*.html}
  %endif
-@@ -1105,13 +1077,13 @@
+@@ -1105,13 +1099,13 @@
  
  %files subtree
  %{gitexecdir}/git-subtree

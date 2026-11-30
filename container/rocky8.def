@@ -11,8 +11,10 @@
 #  git-2.43.7-1.el8_10.src.rpm (AppStream Rocky 8.10) с поднятой версией,
 #  поэтому набор подпакетов совпадает с дистрибутивным:
 #    git git-core git-core-doc git-all git-daemon git-email git-svn gitweb gitk
-#    git-gui git-instaweb git-subtree git-credential-libsecret
+#    git-gui git-subtree git-credential-libsecret
 #    perl-Git perl-Git-SVN + debuginfo/debugsource
+#  git-instaweb в этом спеке выключён по умолчанию (тянет httpd) —
+#  он добавляется сборкой с WITH_INSTAWEB=1.
 #
 #  Внутри def нет ни одной версии и ни одного % в начале строки: rpmbuild-макросы
 #  живут в спеке, а Apptainer-парсер считает строку с % в начале началом секции.
@@ -36,7 +38,7 @@ From: rockylinux:8
         echo "(он монтирует рабочую папку в /mnt: --bind \$WORKDIR:/mnt)" >&2
         exit 1
     fi
-    # GIT_VERSION, TARBALL, SHA256, WITH_TESTS, NO_RUST
+    # GIT_VERSION, TARBALL, SHA256, WITH_TESTS, NO_RUST, WITH_INSTAWEB
     . /mnt/spec/build.env
 
     echo "$SHA256  /mnt/spec/$TARBALL" | sha256sum -c -
@@ -49,10 +51,12 @@ From: rockylinux:8
 
     # ------------------------------------------------------------- сборка
     if [ "${WITH_TESTS:-0}" = 1 ]; then TESTOPTS=-with; else TESTOPTS=-without; fi
+    # git-instaweb выключён в спеке (%bcond_with instaweb): включаем по запросу
+    if [ "${WITH_INSTAWEB:-0}" = 1 ]; then INSTAWEB=--with; else INSTAWEB=--without; fi
     if [ "${NO_RUST:-0}" = 1 ]; then export NO_RUST=YesPlease; fi
 
     mkdir -p /build/rpmbuild
-    rpmbuild -bb "$TESTOPTS" tests \
+    rpmbuild -bb "$TESTOPTS" tests $INSTAWEB instaweb \
         --define "_topdir /build/rpmbuild" \
         --define "_sourcedir /mnt/spec" \
         /mnt/spec/git.spec

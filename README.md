@@ -21,11 +21,11 @@ cd git-el8-rpms && ./build.sh
 
 Готовые RPM — в `~/.bld/out/rpms/` (рабочую папку можно другую:
 `GIT_RPMS_WORKDIR=/mnt/big ./build.sh`). Для текущей версии из `VERSIONS`
-это 20 пакетов:
+это 19 пакетов (`git-instaweb` — только с `WITH_INSTAWEB=1`, см. «Опции сборки»):
 
 ```
 git git-all git-core git-core-doc git-daemon git-email git-svn gitweb gitk
-git-gui git-instaweb git-subtree git-credential-libsecret perl-Git perl-Git-SVN
+git-gui git-subtree git-credential-libsecret perl-Git perl-Git-SVN
 + git-debuginfo git-debugsource git-core-debuginfo git-daemon-debuginfo
   git-credential-libsecret-debuginfo
 ```
@@ -76,6 +76,7 @@ git diff
 | `GIT_RPMS_WORKDIR=/путь` | рабочая папка (по умолчанию `~/.bld`): туда же кладутся RPM |
 | `WITH_TESTS=1` | гонять тестовый набор git в `%check` (+~40 минут) |
 | `NO_RUST=1` | собрать без rust-компонентов (`NO_RUST=YesPlease` для make) |
+| `WITH_INSTAWEB=1` | собрать подпакет `git-instaweb` (по умолчанию выключен: он тянет `httpd`) |
 | `SKIP_TEST=1` | не запускать смоук-тест внутри образа |
 | `APPTAINER=/путь` | другой бинарь apptainer/singularity |
 
@@ -90,7 +91,7 @@ sudo apptainer test --writable-tmpfs ~/.bld/rocky8-git.sif
 
 ## Что изменено в дистрибутивном спеке
 
-Полный список — в `SPECS/changes-from-rocky-8.10.diff` (~240 строк, в основном
+Полный список — в `SPECS/changes-from-rocky-8.10.diff` (~300 строк, в основном
 удаление патчей). Кратко, для git 2.56.1:
 
 1. `Version: 2.43.7` → `2.56.1`, удалены патчи 0–8 (всё уже в апстриме;
@@ -111,6 +112,12 @@ sudo apptainer test --writable-tmpfs ~/.bld/rocky8-git.sif
 7. `%preun` для `perl-Git`/`perl-Git-SVN` перенесён в `%pre`: RPM 4.14
    использует new-style скрипты, и «perl-Git-SVN requires perl-Git = %{EVR}»
    иначе нарушался при удалении.
+8. `git-instaweb` — опциональный подпакет (`%bcond_with instaweb`), по
+   умолчанию не собирается: он единственный тянет `httpd`. При
+   `--without instaweb` из buildroot и из дерева исходников вычищаются
+   `git-instaweb`, man-страница и `Documentation/*instaweb*` (по образцу
+   cvs/p4), поэтому они не попадают ни в `git-core-doc`, ни в список
+   распакованных файлов; `git-all` их больше не требует.
 
 ## Замечания по хосту (почему именно так)
 

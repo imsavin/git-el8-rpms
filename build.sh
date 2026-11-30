@@ -8,6 +8,7 @@
 #  GIT_RPMS_WORKDIR=/mnt/big ./build.sh
 #  WITH_TESTS=1 ./build.sh         # гонять тестовый набор git (+~40 мин)
 #  NO_RUST=1 ./build.sh            # собрать без rust-компонентов
+#  WITH_INSTAWEB=1 ./build.sh      # собрать и подпакет git-instaweb (не по умолчанию)
 #  SKIP_TEST=1 ./build.sh          # не запускать смоук-тест внутри образа
 # ============================================================================
 set -euo pipefail
@@ -64,6 +65,7 @@ TARBALL=$TARBALL
 SHA256=$SHA256
 WITH_TESTS=${WITH_TESTS:-0}
 NO_RUST=${NO_RUST:-0}
+WITH_INSTAWEB=${WITH_INSTAWEB:-0}
 EOF
 
 # ------------------------------------------------------------------- сборка
